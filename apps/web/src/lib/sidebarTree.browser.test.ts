@@ -101,4 +101,40 @@ describe("sidebar keyboard navigation", () => {
       expect(document.activeElement).toBe(document.body);
     }
   });
+
+  it("navigates and opens context menus when focus is on a row backdrop trigger", () => {
+    using tree = setup();
+    const triggerRow = (id: string) => {
+      const container = document.createElement("div");
+      container.tabIndex = -1;
+      container.dataset.sidebarRow = id;
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.dataset.sidebarRow = id;
+      trigger.dataset.sidebarRowTrigger = "";
+      trigger.textContent = id;
+      container.append(trigger);
+      tree.root.append(container);
+      return { container, trigger };
+    };
+    const first = triggerRow("first");
+    const second = triggerRow("second");
+    const onContextMenu = vi.fn();
+    second.container.addEventListener("contextmenu", onContextMenu);
+    tree.install();
+
+    first.trigger.focus();
+    press(first.trigger, "ArrowDown");
+    expect(document.activeElement).toBe(second.trigger);
+    press(second.trigger, "ArrowUp");
+    expect(document.activeElement).toBe(first.trigger);
+    press(first.trigger, "End");
+    expect(document.activeElement).toBe(second.trigger);
+
+    press(second.trigger, "F10", { shiftKey: true });
+    second.trigger.dispatchEvent(
+      new KeyboardEvent("keyup", { key: "F10", shiftKey: true, bubbles: true, cancelable: true }),
+    );
+    expect(onContextMenu).toHaveBeenCalledTimes(1);
+  });
 });

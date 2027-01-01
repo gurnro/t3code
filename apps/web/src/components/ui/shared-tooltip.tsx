@@ -562,7 +562,7 @@ export function withSharedTooltip<Props>(
   children?: ReactNode,
 ): ReactElement {
   const own = element.props as Handlers;
-  const merged: Record<string, (event: never) => void> = {};
+  const merged: Record<string, unknown> = { "data-shared-tooltip-trigger": "" };
   for (const key of Object.keys(tooltip) as Array<keyof SharedTooltipTriggerProps>) {
     const shared = tooltip[key] as (event: never) => void;
     const mine = own[key];
@@ -634,7 +634,9 @@ export function SharedTooltipTrigger({
   if (tooltip) return withSharedTooltip(render, tooltip, children);
   return (
     <Tooltip disabled={inactive}>
-      <TooltipTrigger render={render}>{children}</TooltipTrigger>
+      <TooltipTrigger render={render} data-shared-tooltip-trigger="">
+        {children}
+      </TooltipTrigger>
       <TooltipPopup
         side={side}
         collisionAvoidance={collisionAvoidance}

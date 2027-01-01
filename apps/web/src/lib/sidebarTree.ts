@@ -1,4 +1,4 @@
-const ROW = "[data-sidebar-row]";
+const ROW = "[data-sidebar-row]:not([data-sidebar-row-trigger])";
 
 /** Ref callback for a sidebar list; installs its keyboard navigation and returns its cleanup. */
 export function attachSidebarTree(element: HTMLElement | null) {
@@ -34,22 +34,35 @@ export function installSidebarTree(root: HTMLElement) {
       : null;
   };
 
+  const resolveRow = (element: EventTarget | null): HTMLElement | null => {
+    if (!(element instanceof HTMLElement)) return null;
+    if (element.matches(ROW)) return element;
+    if (element.hasAttribute("data-sidebar-row-trigger")) {
+      return element.closest<HTMLElement>(ROW);
+    }
+    return null;
+  };
+
+  const focusTarget = (row: HTMLElement) =>
+    row.querySelector<HTMLElement>("[data-sidebar-row-trigger]") ?? row;
+
   const focusRow = (row: HTMLElement) => {
     // Revealing before focusing also materializes content-visibility:auto descendants.
     row.scrollIntoView({ block: "nearest" });
-    row.focus({ preventScroll: true });
+    focusTarget(row).focus({ preventScroll: true });
   };
 
   // A row that moves shelves remounts and drops focus to the body; follow it.
   const restoreFocus = () => {
     if (!ownsFocus || focusedId === undefined) return;
     const active = document.activeElement;
+    const activeRow = resolveRow(active);
     const lost =
       active === document.body ||
       (active instanceof HTMLElement &&
         root.contains(active) &&
-        active.matches(ROW) &&
-        !isVisibleRow(active));
+        activeRow !== null &&
+        !isVisibleRow(activeRow));
     if (!lost) return;
     const rows = visibleRows();
     const target =
@@ -57,7 +70,7 @@ export function installSidebarTree(root: HTMLElement) {
       rows.find((row) => row.dataset.sidebarRow === focusedParent) ??
       rows[Math.min(Math.max(focusedIndex, 0), rows.length - 1)];
     // A settled row moves to the bottom shelf; scrolling after it fights the route reveal.
-    target?.focus({ preventScroll: true });
+    if (target) focusTarget(target).focus({ preventScroll: true });
   };
 
   // Clicking non-focusable content, including empty list space, drops focus to the body
@@ -79,7 +92,7 @@ export function installSidebarTree(root: HTMLElement) {
     focusedIndex = visibleRows().indexOf(row);
   };
   const onKeyDown = (event: KeyboardEvent) => {
-    const row = event.target;
+    const row = resolveRow(event.target);
     if (
       !event.defaultPrevented &&
       !event.isComposing &&
@@ -87,8 +100,7 @@ export function installSidebarTree(root: HTMLElement) {
       !event.ctrlKey &&
       !event.metaKey &&
       (event.key === "ContextMenu" || (event.shiftKey && event.key === "F10")) &&
-      row instanceof HTMLElement &&
-      row.matches(ROW)
+      row !== null
     ) {
       event.preventDefault();
       event.stopPropagation();
@@ -104,7 +116,7 @@ export function installSidebarTree(root: HTMLElement) {
       event.shiftKey
     )
       return;
-    if (!(row instanceof HTMLElement) || !row.matches(ROW)) return;
+    if (!row) return;
     const rows = visibleRows();
     const index = rows.indexOf(row);
     if (index < 0) return;
@@ -150,7 +162,7 @@ export function installSidebarTree(root: HTMLElement) {
     contextMenuRow = undefined;
     event.preventDefault();
     event.stopPropagation();
-    if (document.activeElement !== row || !row.isConnected) return;
+    if (resolveRow(document.activeElement) !== row || !row.isConnected) return;
     const rect = row.getBoundingClientRect();
     // Like VS Code's list, suppress keydown and open on release. Reuse the row's
     // selection-aware handler.
